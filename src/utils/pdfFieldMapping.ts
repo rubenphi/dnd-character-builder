@@ -57,26 +57,6 @@ function pdfClassName(classId: string, variant: string, locale = 'it'): string {
   return classNamesIt[capitalizeId(classId)] ?? capitalizeId(classId)
 }
 
-/**
- * Campi della pagina incantesimi del modello D&D, raggruppati per livello.
- *
- * I nomi non seguono l'ordine di stampa — pdf-lib restituisce 'Spells 1015' e
- * 'Spells 101014' in coda alla lista, mentre sulla pagina stanno in cima al
- * blocco di 1° livello — quindi la mappa è esplicita, ricavata dalla posizione
- * dei riquadri sulla terza pagina di public/pdf/dnd-5e-sheet.pdf.
- */
-const DND5E_SPELL_FIELDS: Record<number, readonly string[]> = {
-  0: ['Spells 1014', 'Spells 1016', 'Spells 1017', 'Spells 1018', 'Spells 1019', 'Spells 1020', 'Spells 1021', 'Spells 1022'],
-  1: ['Spells 101014', 'Spells 1015', 'Spells 1023', 'Spells 1024', 'Spells 1025', 'Spells 1026', 'Spells 1027', 'Spells 1028', 'Spells 1029', 'Spells 1030', 'Spells 1031', 'Spells 1032', 'Spells 1033'],
-  2: ['Spells 1046', 'Spells 1034', 'Spells 1035', 'Spells 1036', 'Spells 1037', 'Spells 1038', 'Spells 1039', 'Spells 1040', 'Spells 1041', 'Spells 1042', 'Spells 1043', 'Spells 1044', 'Spells 1045'],
-  3: ['Spells 1048', 'Spells 1047', 'Spells 1049', 'Spells 1050', 'Spells 1051', 'Spells 1052', 'Spells 1053', 'Spells 1054', 'Spells 1055', 'Spells 1056', 'Spells 1057', 'Spells 1058', 'Spells 1059'],
-  4: ['Spells 1061', 'Spells 1060', 'Spells 1062', 'Spells 1063', 'Spells 1064', 'Spells 1065', 'Spells 1066', 'Spells 1067', 'Spells 1068', 'Spells 1069', 'Spells 1070', 'Spells 1071', 'Spells 1072'],
-  5: ['Spells 1074', 'Spells 1073', 'Spells 1075', 'Spells 1076', 'Spells 1077', 'Spells 1078', 'Spells 1079', 'Spells 1080', 'Spells 1081'],
-  6: ['Spells 1083', 'Spells 1082', 'Spells 1084', 'Spells 1085', 'Spells 1086', 'Spells 1087', 'Spells 1088', 'Spells 1089', 'Spells 1090'],
-  7: ['Spells 1092', 'Spells 1091', 'Spells 1093', 'Spells 1094', 'Spells 1095', 'Spells 1096', 'Spells 1097', 'Spells 1098', 'Spells 1099'],
-  8: ['Spells 10101', 'Spells 10100', 'Spells 10102', 'Spells 10103', 'Spells 10104', 'Spells 10105', 'Spells 10106'],
-  9: ['Spells 10108', 'Spells 10107', 'Spells 10109', 'Spells 101010', 'Spells 101011', 'Spells 101012', 'Spells 101013'],
-}
 
 /**
  * Nome di un pezzo d'equipaggiamento nella lingua della scheda. I dati usano
@@ -218,11 +198,14 @@ export function getDnd5eFieldMapping(char: CharacterData, uiLocale = 'en'): Reco
   } else {
     fields['ClassLevel'] = `${pdfClassName(char.className, char.variant, loc)} ${char.level}`
   }
+  fields['Level'] = String(char.level)
   fields['Background'] = translateGameTerm(char.background, loc, 'background')
-  fields['PlayerName'] = char.playerName
   const raceDisplay = translateGameTerm(char.race, loc, 'race')
   const subraceDisplay = char.subrace ? translateGameTerm(char.subrace, loc, 'subrace') : ''
-  fields['Race '] = subraceDisplay ? `${raceDisplay} (${subraceDisplay})` : raceDisplay
+  fields['Race'] = subraceDisplay ? `${raceDisplay} (${subraceDisplay})` : raceDisplay
+  if (char.subclass) {
+    fields['Subclass'] = translateGameTerm(char.subclass, loc, 'subclass')
+  }
   fields['Alignment'] = translateGameTerm(char.alignment, loc, 'alignment')
   fields['XP'] = String(char.experiencePoints)
 
@@ -235,7 +218,8 @@ export function getDnd5eFieldMapping(char: CharacterData, uiLocale = 'en'): Reco
     str: 'STRmod', dex: 'DEXmod', con: 'CONmod', int: 'INTmod', wis: 'WISmod', cha: 'CHAmod',
   }
   const profFieldMap: Record<string, string> = {
-    str: 'STRprof', dex: 'DEXprof', con: 'CONprof', int: 'INTprof', wis: 'WISprof', cha: 'CHAprof',
+    str: 'Check Box ST Str', dex: 'Check Box ST Dex', con: 'Check Box ST Con',
+    int: 'Check Box ST Int', wis: 'Check Box ST Wis', cha: 'Check Box ST Cha',
   }
   const stFieldMap: Record<string, string> = {
     str: 'ST Strength', dex: 'ST Dexterity', con: 'ST Constitution',
@@ -277,24 +261,24 @@ export function getDnd5eFieldMapping(char: CharacterData, uiLocale = 'en'): Reco
 
   // Skills
   const skillFieldMap: Record<string, { field: string; profField: string; ability: keyof AbilityScores }> = {
-    acrobatics: { field: 'ACRO', profField: 'ACROP', ability: 'dex' },
-    'animal-handling': { field: 'ANIM', profField: 'ANIMP', ability: 'wis' },
-    arcana: { field: 'ARC', profField: 'ARCP', ability: 'int' },
-    athletics: { field: 'ATH', profField: 'ATHP', ability: 'str' },
-    deception: { field: 'DEC', profField: 'DECP', ability: 'cha' },
-    history: { field: 'HIST', profField: 'HISTP', ability: 'int' },
-    insight: { field: 'INS', profField: 'INSP', ability: 'wis' },
-    intimidation: { field: 'INTI', profField: 'INTIP', ability: 'cha' },
-    investigation: { field: 'INV', profField: 'INVP', ability: 'int' },
-    medicine: { field: 'MED', profField: 'MEDP', ability: 'wis' },
-    nature: { field: 'NAT', profField: 'NATP', ability: 'int' },
-    perception: { field: 'PERC', profField: 'PERCP', ability: 'wis' },
-    performance: { field: 'PERF', profField: 'PERFP', ability: 'cha' },
-    persuasion: { field: 'PERS', profField: 'PERSP', ability: 'cha' },
-    religion: { field: 'REL', profField: 'RELP', ability: 'int' },
-    'sleight-of-hand': { field: 'SLE', profField: 'SLEP', ability: 'dex' },
-    stealth: { field: 'STLTH', profField: 'STLTHP', ability: 'dex' },
-    survival: { field: 'SURV', profField: 'SURVP', ability: 'wis' },
+    acrobatics: { field: 'Acrobatics', profField: 'Check Box Acrobatics', ability: 'dex' },
+    'animal-handling': { field: 'Animal', profField: 'Check Box Animal', ability: 'wis' },
+    arcana: { field: 'Arcana', profField: 'Check Box Arcana', ability: 'int' },
+    athletics: { field: 'Athletics', profField: 'Check Box Athletics', ability: 'str' },
+    deception: { field: 'Deception', profField: 'Check Box Deception', ability: 'cha' },
+    history: { field: 'History', profField: 'Check Box History', ability: 'int' },
+    insight: { field: 'Insight', profField: 'Check Box Insight', ability: 'wis' },
+    intimidation: { field: 'Intimidation', profField: 'Check Box Intimidation', ability: 'cha' },
+    investigation: { field: 'Investigation', profField: 'Check Box Investigation', ability: 'int' },
+    medicine: { field: 'Medicine', profField: 'Check Box Medicine', ability: 'wis' },
+    nature: { field: 'Nature', profField: 'Check Box Nature', ability: 'int' },
+    perception: { field: 'Perception', profField: 'Check Box Perception', ability: 'wis' },
+    performance: { field: 'Performance', profField: 'Check Box Performance', ability: 'cha' },
+    persuasion: { field: 'Persuasion', profField: 'Check Box Persuasion', ability: 'cha' },
+    religion: { field: 'Religion', profField: 'Check Box Religion', ability: 'int' },
+    'sleight-of-hand': { field: 'SleightofHand', profField: 'Check Box SleightofHand', ability: 'dex' },
+    stealth: { field: 'Stealth', profField: 'Check Box Stealth', ability: 'dex' },
+    survival: { field: 'Survival', profField: 'Check Box Survival', ability: 'wis' },
   }
 
   for (const [skillId, mapping] of Object.entries(skillFieldMap)) {
@@ -304,27 +288,22 @@ export function getDnd5eFieldMapping(char: CharacterData, uiLocale = 'en'): Reco
     }
   }
 
-  // Weapons (up to 5). The template's own field names carry inconsistent
-  // trailing spaces, so they are spelled out rather than derived.
-  const WPN_NAME = ['Wpn Name', 'Wpn Name 2', 'Wpn Name 3', 'Wpn Name 4', 'Wpn Name 5']
-  const WPN_ATK = ['Wpn1 AtkBonus', 'Wpn2 AtkBonus ', 'Wpn3 AtkBonus  ', 'Wpn4 AtkBonus', 'Wpn5 AtkBonus']
-  const WPN_DMG = ['Wpn1 Damage', 'Wpn2 Damage ', 'Wpn3 Damage ', 'Wpn4 Damage', 'Wpn5 Damage']
-  for (let i = 0; i < Math.min(char.weapons.length, 5); i++) {
+  // Weapons (up to 6)
+  for (let i = 0; i < Math.min(char.weapons.length, 6); i++) {
     const wpn = char.weapons[i]!
-    fields[WPN_NAME[i]!] = `${translateGameTerm(wpn.name, loc, 'weapon')}${wpn.magicBonus ? ` +${wpn.magicBonus}` : ''}`
+    const n = i + 1
+    fields[`Wpn${n} Name`] = `${translateGameTerm(wpn.name, loc, 'weapon')}${wpn.magicBonus ? ` +${wpn.magicBonus}` : ''}`
     // attackBonus is already the final number, proficiency and ability included
-    fields[WPN_ATK[i]!] = formatModifier(wpn.attackBonus)
-    fields[WPN_DMG[i]!] = wpn.damage
+    fields[`Wpn${n} AtkBonus`] = formatModifier(wpn.attackBonus)
+    fields[`Wpn${n} Damage`] = wpn.damage
   }
 
   // Equipment & Other
   const armorLine = char.armor ? [translateGameTerm(char.armor, loc, 'armor')] : []
   fields['Equipment'] = [...armorLine, ...char.equipment.map(e => pdfEquipmentName(e, loc))].join(', ')
   const profLine = char.proficienciesOther.map(pr => translateGameTerm(pr, loc, 'proficiency')).join(', ')
-  const langLine = char.languages.length
-    ? `${loc === 'it' ? 'Lingue' : 'Languages'}: ${char.languages.map(l => translateGameTerm(l, loc, 'language')).join(', ')}`
-    : ''
-  fields['ProficienciesLang'] = [profLine, langLine].filter(Boolean).join('\n')
+  fields['ProficienciesLang'] = profLine
+  fields['Languages'] = char.languages.map(l => translateGameTerm(l, loc, 'language')).join(', ')
   // Features and Traits - include Apocalisse mark/virtue/sin/humanity if applicable
   const featureLines = char.featuresTraits.map(f => translateGameTerm(f, loc, 'feature'))
   if (char.variant === 'dnd2024') {
@@ -372,10 +351,10 @@ export function getDnd5eFieldMapping(char: CharacterData, uiLocale = 'en'): Reco
     featureLines.push(`Umanità: ${char.humanity}`)
   }
   fields['Features and Traits'] = featureLines.join('\n')
-  fields['PersonalityTraits '] = char.personalityTraits
-  fields['Ideals'] = char.ideals
-  fields['Bonds'] = char.bonds
-  fields['Flaws'] = char.flaws
+  if (char.variant === 'dnd2024' && char.feat) {
+    const feat = getDnd2024Feat(char.feat)
+    if (feat) fields['Feats'] = translateGameTerm(feat.name, loc, 'feature')
+  }
 
   // Coins
   fields['CP'] = String(char.coins.cp || '')
@@ -384,58 +363,50 @@ export function getDnd5eFieldMapping(char: CharacterData, uiLocale = 'en'): Reco
   fields['GP'] = String(char.coins.gp || '')
   fields['PP'] = String(char.coins.pp || '')
 
-  // Page 2
-  fields['Age'] = char.age
-  fields['Height'] = char.height
-  fields['Weight'] = char.weight
-  fields['Eyes'] = char.eyes
-  fields['Hair'] = char.hair
-  fields['Skin'] = char.skin
-  fields['Backstory'] = char.backstory
+  // Page 2 - Appearance, Backstory
+  const historyParts = [
+    char.backstory,
+    char.personalityTraits ? `Rasgos: ${char.personalityTraits}` : '',
+    char.ideals ? `Ideales: ${char.ideals}` : '',
+    char.bonds ? `Vínculos: ${char.bonds}` : '',
+    char.flaws ? `Defectos: ${char.flaws}` : '',
+  ].filter(Boolean)
+  fields['Backstory'] = historyParts.join('\n\n')
   // Character Appearance: compose a physical description from detail fields
   const appearanceParts = [
-    char.age ? `Age: ${char.age}` : '',
-    char.height ? `Height: ${char.height}` : '',
-    char.weight ? `Weight: ${char.weight}` : '',
-    char.eyes ? `Eyes: ${char.eyes}` : '',
-    char.hair ? `Hair: ${char.hair}` : '',
-    char.skin ? `Skin: ${char.skin}` : '',
+    char.age ? `Edad: ${char.age}` : '',
+    char.height ? `Altura: ${char.height}` : '',
+    char.weight ? `Peso: ${char.weight}` : '',
+    char.eyes ? `Ojos: ${char.eyes}` : '',
+    char.hair ? `Pelo: ${char.hair}` : '',
+    char.skin ? `Piel: ${char.skin}` : '',
   ].filter(Boolean)
-  fields['Feats+Traits'] = appearanceParts.join('\n')
-  const alliesContent = [char.allies, char.sessionNotes].filter(Boolean).join('\n\n')
-  fields['Allies'] = alliesContent
-  fields['Treasure'] = char.treasure
+  fields['Appearance'] = appearanceParts.join('\n')
 
-  // Page 3 - Spellcasting
+  // Page 2 - Spellcasting
   if (char.spellcastingAbility) {
-    fields['Spellcasting Class 2'] = pdfClassName(char.spellcastingClass, char.variant, loc)
-    fields['SpellcastingAbility 2'] = char.spellcastingAbility.toUpperCase()
+    fields['SpellcastingAbility'] = char.spellcastingAbility.toUpperCase()
     const sMod = abilityMod(char, char.spellcastingAbility as keyof AbilityScores)
-    fields['SpellSaveDC  2'] = String(spellSaveDC(prof, sMod))
-    fields['SpellAtkBonus 2'] = formatModifier(spellAttackBonus(prof, sMod))
+    fields['SpellMod'] = formatModifier(sMod)
+    fields['SpellSaveDC'] = String(spellSaveDC(prof, sMod))
+    fields['SpellAtkBonus'] = formatModifier(spellAttackBonus(prof, sMod))
 
-    // Incantesimi noti, un riquadro per riga e un blocco per livello: prima la
-    // pagina restava del tutto vuota, con i soli dati dell'intestazione.
-    // Il livello arriva dai dati; i trucchetti stanno in una lista a parte e
-    // riempiono il blocco 0.
     const byLevel = spellsByLevel(char)
     const slots = pdfSpellSlots(char)
+    let spellRow = 1
     for (let lv = 0; lv <= 9; lv++) {
-      const boxes = DND5E_SPELL_FIELDS[lv]!
       const ids = lv === 0
         ? [...char.cantrips, ...(byLevel.get(0) ?? []).filter(id => !char.cantrips.includes(id))]
         : byLevel.get(lv) ?? []
-      const names = ids.map(sp => pdfSpellName(sp, char, loc))
-      for (let i = 0; i < Math.min(names.length, boxes.length); i++) {
-        fields[boxes[i]!] = names[i]!
+      for (const sp of ids) {
+        if (spellRow > 30) break
+        fields[`SpellLevel ${spellRow}`] = lv === 0 ? 'Truco' : String(lv)
+        fields[`SpellName ${spellRow}`] = pdfSpellName(sp, char, loc)
+        spellRow++
       }
-      // Slot del livello: i riquadri sono numerati 19..27 per i livelli 1..9.
-      // Un livello senza slot resta vuoto, non stampa uno 0.
       if (lv >= 1) {
         const n = slots[lv] ?? 0
-        const value = n > 0 ? String(n) : ''
-        fields[`SlotsTotal ${18 + lv}`] = value
-        fields[`SlotsRemaining ${18 + lv}`] = value
+        fields[`SlotsTotal ${lv}`] = n > 0 ? String(n) : ''
       }
     }
   }

@@ -8,6 +8,7 @@ import QrScheda from '@/components/shared/QrScheda.vue'
 import { getMaxLevel } from '@/data'
 import VariantPromo from '@/components/shared/VariantPromo.vue'
 import CharacterSheet from '@/components/shared/CharacterSheet.vue'
+import PasteJsonModal from '@/components/shared/PasteJsonModal.vue'
 
 const { t } = useI18n()
 const characterStore = useCharacterStore()
@@ -99,9 +100,24 @@ function doLevelDown() {
 }
 
 const fileInput = ref<HTMLInputElement | null>(null)
+const pasteModalOpen = ref(false)
 
 function triggerImport() {
   fileInput.value?.click()
+}
+
+function importJsonString(raw: string) {
+  try {
+    characterStore.importJson(raw)
+  } catch (err) {
+    const msg = (err as Error).message
+    if (msg.startsWith('VALIDATION:')) {
+      const codes = msg.replace('VALIDATION:', '').split(',')
+      alert(codes.map(c => t(`import.${c}`)).join('\n'))
+    } else {
+      alert(t(`import.${msg}`, t('import.unknownError')))
+    }
+  }
 }
 
 function handleImport(event: Event) {
@@ -109,17 +125,7 @@ function handleImport(event: Event) {
   if (!file) return
   const reader = new FileReader()
   reader.onload = (e) => {
-    try {
-      characterStore.importJson(e.target?.result as string)
-    } catch (err) {
-      const msg = (err as Error).message
-      if (msg.startsWith('VALIDATION:')) {
-        const codes = msg.replace('VALIDATION:', '').split(',')
-        alert(codes.map(c => t(`import.${c}`)).join('\n'))
-      } else {
-        alert(t(`import.${msg}`, t('import.unknownError')))
-      }
-    }
+    importJsonString(e.target?.result as string)
   }
   reader.readAsText(file)
   if (fileInput.value) fileInput.value.value = ''
@@ -204,6 +210,10 @@ function handleImport(event: Event) {
         class="px-6 py-2 bg-stone-700 hover:bg-stone-600 text-stone-200 rounded-lg transition-colors cursor-pointer">
         <span aria-hidden="true">📤</span> {{ t('review.importJson') }}
       </button>
+      <button @click="pasteModalOpen = true"
+        class="px-6 py-2 bg-stone-700 hover:bg-stone-600 text-stone-200 rounded-lg transition-colors cursor-pointer">
+        <span aria-hidden="true">📋</span> Pegar JSON
+      </button>
       <!-- Share -->
       <button @click="shareCharacter"
         class="bsc-btn bsc-btn--info bsc-btn--testo-fedele cursor-pointer">
@@ -235,6 +245,11 @@ function handleImport(event: Event) {
     </Transition>
 
     <VariantPromo :variant="char.variant" class="no-print" />
+    <PasteJsonModal
+      :open="pasteModalOpen"
+      @close="pasteModalOpen = false"
+      @import="importJsonString"
+    />
   </section>
 </template>
 

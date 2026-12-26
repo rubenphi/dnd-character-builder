@@ -9,6 +9,7 @@ import { generateRandomCharacter } from '@/utils/randomCharacter'
 import { preloadVariantData, ensureStepData } from '@/data'
 import { useGameTerms } from '@/composables/useGameTerms'
 import { VARIANT_INFO, HOME_VARIANT_ORDER, variantInfo } from '@/data/variants'
+import PasteJsonModal from '@/components/shared/PasteJsonModal.vue'
 
 const { t } = useI18n()
 const router = useRouter()
@@ -55,49 +56,53 @@ function triggerImport(variant: GameVariant) {
   refs[variant].value?.click()
 }
 
-function handleImport(event: Event, expectedVariant: GameVariant) {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    try {
-      const result = characterStore.importJson(e.target?.result as string)
+const pasteModalOpen = ref(false)
+const pasteVariant = ref<GameVariant>('dnd5e')
 
-      // Check variant mismatch
-      if (result.data.variant !== expectedVariant) {
-        importMessage.value = {
-          type: 'warning',
-          text: t('import.variantMismatch', {
-            expected: t(`variant.${expectedVariant}`),
-            actual: t(`variant.${result.data.variant}`),
-          }),
-        }
-        // Still load — but warn
-        setTimeout(() => {
-          appStore.setStep(8)
-          router.push('/builder')
-        }, 3000)
-        return
+function openPasteModal(variant: GameVariant) {
+  pasteVariant.value = variant
+  pasteModalOpen.value = true
+}
+
+function importJsonString(raw: string, expectedVariant: GameVariant) {
+  try {
+    const result = characterStore.importJson(raw)
+
+    // Check variant mismatch
+    if (result.data.variant !== expectedVariant) {
+      importMessage.value = {
+        type: 'warning',
+        text: t('import.variantMismatch', {
+          expected: t(`variant.${expectedVariant}`),
+          actual: t(`variant.${result.data.variant}`),
+        }),
       }
+      // Still load — but warn
+      setTimeout(() => {
+        appStore.setStep(8)
+        router.push('/builder')
+      }, 3000)
+      return
+    }
 
-      // Show warnings if any
-      if (result.warnings.length > 0) {
-        const warningTexts = result.warnings.map(w => t(`import.${w}`)).join(', ')
-        importMessage.value = { type: 'warning', text: warningTexts }
-        setTimeout(() => {
-          appStore.setStep(8)
-          router.push('/builder')
-        }, 2000)
-        return
-      }
+    // Show warnings if any
+    if (result.warnings.length > 0) {
+      const warningTexts = result.warnings.map(w => t(`import.${w}`)).join(', ')
+      importMessage.value = { type: 'warning', text: warningTexts }
+      setTimeout(() => {
+        appStore.setStep(8)
+        router.push('/builder')
+      }, 2000)
+      return
+    }
 
-      appStore.setStep(8)
-      router.push('/builder')
-    } catch (err) {
-      const msg = (err as Error).message
-      if (msg === 'JSON_PARSE_ERROR') {
-        importMessage.value = { type: 'error', text: t('import.parseError') }
-      } else if (msg === 'JSON_NOT_OBJECT') {
+    appStore.setStep(8)
+    router.push('/builder')
+  } catch (err) {
+    const msg = (err as Error).message
+    if (msg === 'JSON_PARSE_ERROR') {
+      importMessage.value = { type: 'error', text: t('import.parseError') }
+    } else if (msg === 'JSON_NOT_OBJECT') {
         importMessage.value = { type: 'error', text: t('import.notObject') }
       } else if (msg.startsWith('VALIDATION:')) {
         const codes = msg.replace('VALIDATION:', '').split(',')
@@ -106,7 +111,15 @@ function handleImport(event: Event, expectedVariant: GameVariant) {
       } else {
         importMessage.value = { type: 'error', text: t('import.unknownError') }
       }
-    }
+  }
+}
+
+function handleImport(event: Event, expectedVariant: GameVariant) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    importJsonString(e.target?.result as string, expectedVariant)
   }
   reader.readAsText(file)
   // Reset input so same file can be re-selected
@@ -193,6 +206,13 @@ const variants = HOME_VARIANT_ORDER.map(v => VARIANT_INFO[v])
           >
             <span aria-hidden="true">📂</span> {{ t('home.importJson') }}
           </button>
+
+          <button
+            @click="openPasteModal(v.id)"
+            class="w-full px-4 py-2 bg-stone-700 hover:bg-stone-600 text-stone-200 rounded-lg transition-colors cursor-pointer text-sm border border-stone-600"
+          >
+            <span aria-hidden="true">📋</span> Pegar JSON
+          </button>
         </div>
       </article>
     </div>
@@ -227,6 +247,12 @@ const variants = HOME_VARIANT_ORDER.map(v => VARIANT_INFO[v])
         </li>
       </ul>
     </section>
+
+    <PasteJsonModal
+      :open="pasteModalOpen"
+      @close="pasteModalOpen = false"
+      @import="(raw) => importJsonString(raw, pasteVariant)"
+    />
   </section>
 </template>
 

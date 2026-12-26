@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import { PDFDocument } from 'pdf-lib'
+import { PDFDocument, TextAlignment } from 'pdf-lib'
 import { useCharacterStore } from '@/stores/character'
 import { useAppStore } from '@/stores/app'
 import type { CharacterData } from '@/stores/character'
@@ -53,7 +53,7 @@ export function usePdfExport() {
         brancalonia: 'brancalonia-sheet.pdf',
         apocalisse: 'apocalisse-sheet.pdf',
       }
-      const pdfUrl = `${base}pdf/${MODELLI[char.variant] ?? 'dnd-5e-sheet.pdf'}`
+      const pdfUrl = `${base}pdf/${MODELLI[char.variant] ?? 'ES_Character_Sheet.pdf'}`
 
       const pdfBytes = await fetch(pdfUrl).then(r => r.arrayBuffer())
       const pdfDoc = await PDFDocument.load(pdfBytes)
@@ -68,17 +68,39 @@ export function usePdfExport() {
           ? getApocalisseFieldMapping(char)
           : getDnd5eFieldMapping(char, uiLocale)
 
+      const CENTERED_FIELDS = new Set([
+        'STRmod', 'DEXmod', 'CONmod', 'INTmod', 'WISmod', 'CHAmod',
+        'STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA',
+        'AC', 'Initiative', 'Speed', 'Size', 'Passive', 'Level', 'ProfBonus',
+        'HPCurrent', 'HPMax', 'HPTemp', 'HD', 'HDTotal',
+        'ST Strength', 'ST Dexterity', 'ST Constitution', 'ST Intelligence', 'ST Wisdom', 'ST Charisma',
+        'Acrobatics', 'Animal', 'Arcana', 'Athletics', 'Deception', 'History',
+        'Insight', 'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception',
+        'Performance', 'Persuasion', 'Religion', 'SleightofHand', 'Stealth', 'Survival',
+        'SpellcastingAbility', 'SpellMod', 'SpellSaveDC', 'SpellAtkBonus',
+        'CP', 'SP', 'EP', 'GP', 'PP',
+      ])
       const MAX_FIELD_LENGTH = 1000
       const skippedFields: string[] = []
       for (const [fieldName, value] of Object.entries(fieldMapping)) {
         try {
           if (typeof value === 'boolean') {
             if (value) {
-              const checkbox = form.getCheckBox(fieldName)
-              checkbox.check()
+              try {
+                const checkbox = form.getCheckBox(fieldName)
+                checkbox.check()
+              } catch {
+                const textField = form.getTextField(fieldName)
+                textField.setAlignment(TextAlignment.Center)
+                textField.setFontSize(64)
+                textField.setText('•')
+              }
             }
           } else if (value) {
             const textField = form.getTextField(fieldName)
+            if (CENTERED_FIELDS.has(fieldName)) {
+              textField.setAlignment(TextAlignment.Center)
+            }
             const full = String(value)
             const text = full.length > MAX_FIELD_LENGTH ? full.slice(0, MAX_FIELD_LENGTH) : full
             try {

@@ -23,8 +23,8 @@ import type { GameVariant } from '@/stores/app'
  * codice scrive esista davvero.
  */
 const MODELLI: [GameVariant, string, 'dnd' | 'branca' | 'apo'][] = [
-  ['dnd5e', 'dnd-5e-sheet', 'dnd'],
-  ['dnd2024', 'dnd-5e-sheet', 'dnd'],
+  ['dnd5e', 'ES_Character_Sheet', 'dnd'],
+  ['dnd2024', 'ES_Character_Sheet', 'dnd'],
   ['apocalisse', 'apocalisse-sheet', 'apo'],
   ['brancalonia', 'brancalonia-sheet', 'branca'],
 ]
@@ -71,7 +71,7 @@ describe.each(MODELLI)('scheda PDF — %s', (variante, file, quale) => {
       const m = mappa(quale, c)
       const chi = `${variante} ${c.race}/${c.className} lv${c.level}`
       const [nome, classe, razza] = quale === 'dnd'
-        ? [m['CharacterName'], m['ClassLevel'], m['Race ']]
+        ? [m['CharacterName'], m['ClassLevel'], m['Race']]
         : quale === 'apo'
           ? [m['nome-personaggio'], m['classe-livello'], m['origine']]
           : [m['Nome'], m['Classe'], m['Nome 1']]
